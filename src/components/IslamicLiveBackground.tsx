@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-
-const ARCH_BANNER_SRC = '/src/assets/images/islamic_gold_arch_banner_1797797466020.jpg';
+import archBannerImg from '../assets/images/islamic_gold_arch_banner_1797797466020.jpg';
 
 interface Particle {
   x: number;
@@ -220,7 +219,7 @@ export const IslamicLiveBackground: React.FC = () => {
     <div className="fixed inset-0 overflow-hidden bg-[#041812] pointer-events-none" aria-hidden="true">
       {/* Generated Islamic architectural backdrop with subtle parallax scale */}
       <img
-        src={ARCH_BANNER_SRC}
+        src={archBannerImg}
         alt=""
         referrerPolicy="no-referrer"
         className="absolute inset-0 w-full h-full object-cover opacity-28 mix-blend-luminosity scale-105"

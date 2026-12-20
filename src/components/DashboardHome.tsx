@@ -13,8 +13,7 @@ import {
   getGradeColorClass,
   roundOne,
 } from '../lib/arabic';
-
-const ARCH_BANNER_SRC = '/src/assets/images/islamic_gold_arch_banner_1797797466020.jpg';
+import archBannerImg from '../assets/images/islamic_gold_arch_banner_1797797466020.jpg';
 
 interface DashboardHomeProps {
   profile: UserProfile;
@@ -57,7 +56,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({
       {/* Sanctuary Welcome Hero Banner */}
       <section className="relative overflow-hidden rounded-3xl bg-[#072B20] text-white border border-[#1E4A3B]">
         <img
-          src={ARCH_BANNER_SRC}
+          src={archBannerImg}
           alt=""
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover opacity-35"
