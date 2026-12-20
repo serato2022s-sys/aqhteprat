@@ -1,0 +1,344 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Reusable Hardened Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'serato2022s@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function hasUserProfile() {
+      return isVerified() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function callerNormalizedName() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.normalizedName;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedNumber(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'fullName', 'normalizedName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'normalizedName', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && isValidString(data.fullName, 2, 120)
+        && isValidString(data.normalizedName, 2, 120)
+        && (data.role == 'examiner' || (data.role == 'admin' && isBootstrappedAdmin()))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRegistry(data, adminUid) {
+      return data.keys().hasAll(['uid', 'fullName', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'createdAt'])
+        && data.uid is string && data.uid == adminUid && isValidId(data.uid)
+        && isValidString(data.fullName, 2, 120)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fullName', 'normalizedName', 'groupName', 'notes',
+          'examsCount', 'lastScorePercent', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fullName', 'normalizedName', 'groupName', 'notes',
+          'examsCount', 'lastScorePercent', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.fullName, 2, 120)
+        && isValidString(data.normalizedName, 2, 120)
+        && isValidString(data.groupName, 0, 100)
+        && isValidString(data.notes, 0, 500)
+        && isBoundedNumber(data.examsCount, 0, 10000)
+        && isBoundedNumber(data.lastScorePercent, 0, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJuzArray(arr) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 30
+        && arr[0] is number
+        && arr[0] >= 1
+        && arr[0] <= 30;
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll([
+          'ownerId', 'studentId', 'studentName', 'studentNormalizedName', 'examinerName',
+          'selectedJuz', 'questionCount', 'passageLength', 'status',
+          'memorizationAvg', 'tajweedAvg', 'voiceAvg',
+          'totalScore', 'maxScore', 'percentage', 'gradeLabel',
+          'generalNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'studentId', 'studentName', 'studentNormalizedName', 'examinerName',
+          'selectedJuz', 'questionCount', 'passageLength', 'status',
+          'memorizationAvg', 'tajweedAvg', 'voiceAvg',
+          'totalScore', 'maxScore', 'percentage', 'gradeLabel',
+          'generalNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.studentId)
+        && isValidString(data.studentName, 2, 120)
+        && isValidString(data.studentNormalizedName, 2, 120)
+        && isValidString(data.examinerName, 2, 120)
+        && isValidJuzArray(data.selectedJuz)
+        && isBoundedNumber(data.questionCount, 1, 30)
+        && isBoundedNumber(data.passageLength, 1, 15)
+        && data.status == 'completed'
+        && isBoundedNumber(data.memorizationAvg, 0, 10)
+        && isBoundedNumber(data.tajweedAvg, 0, 10)
+        && isBoundedNumber(data.voiceAvg, 0, 10)
+        && isBoundedNumber(data.totalScore, 0, 900)
+        && isBoundedNumber(data.maxScore, 30, 900)
+        && isBoundedNumber(data.percentage, 0, 100)
+        && isValidString(data.gradeLabel, 2, 40)
+        && isValidString(data.generalNotes, 0, 800)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamQuestion(data, examId) {
+      return data.keys().hasAll([
+          'ownerId', 'examId', 'studentNormalizedName', 'orderIndex', 'juzNumber', 'surahNumber',
+          'surahName', 'startAyah', 'endAyah', 'passageText',
+          'memorizationScore', 'tajweedScore', 'voiceScore', 'questionTotal',
+          'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'examId', 'studentNormalizedName', 'orderIndex', 'juzNumber', 'surahNumber',
+          'surahName', 'startAyah', 'endAyah', 'passageText',
+          'memorizationScore', 'tajweedScore', 'voiceScore', 'questionTotal',
+          'note', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.examId) && data.examId == examId
+        && isValidString(data.studentNormalizedName, 2, 120)
+        && isBoundedNumber(data.orderIndex, 1, 30)
+        && isBoundedNumber(data.juzNumber, 1, 30)
+        && isBoundedNumber(data.surahNumber, 1, 114)
+        && isValidString(data.surahName, 1, 80)
+        && isBoundedNumber(data.startAyah, 1, 286)
+        && isBoundedNumber(data.endAyah, 1, 286)
+        && data.endAyah >= data.startAyah
+        && isValidString(data.passageText, 1, 8000)
+        && isBoundedNumber(data.memorizationScore, 0, 10)
+        && isBoundedNumber(data.tajweedScore, 0, 10)
+        && isBoundedNumber(data.voiceScore, 0, 10)
+        && isBoundedNumber(data.questionTotal, 0, 30)
+        && isValidString(data.note, 0, 500)
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- /admins/{adminUid} ----------
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isBootstrappedAdmin()
+        && isValidId(adminUid)
+        && isValidAdminRegistry(incoming(), adminUid)
+        && incoming().createdAt == request.time;
+      allow update: if isBootstrappedAdmin()
+        && isValidId(adminUid)
+        && isValidAdminRegistry(incoming(), adminUid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName']);
+      allow delete: if false;
+    }
+
+    // ---------- /users/{userId} ----------
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'normalizedName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---------- /students/{studentId} ----------
+    match /students/{studentId} {
+      allow get: if isVerified()
+        && isValidId(studentId)
+        && (
+          existing().ownerId == request.auth.uid
+          || isAdmin()
+          || (hasUserProfile() && existing().normalizedName == callerNormalizedName())
+        );
+      allow list: if isVerified()
+        && (
+          resource.data.ownerId == request.auth.uid
+          || isAdmin()
+          || (hasUserProfile() && resource.data.normalizedName == callerNormalizedName())
+        );
+      allow create: if isVerified()
+        && isValidId(studentId)
+        && isValidStudent(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().examsCount == 0
+        && incoming().lastScorePercent == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(studentId)
+        && isValidStudent(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'normalizedName', 'groupName', 'notes', 'updatedAt'])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['examsCount', 'lastScorePercent', 'updatedAt'])
+            && incoming().examsCount == existing().examsCount + 1
+          )
+        );
+      allow delete: if isVerified()
+        && isValidId(studentId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- /exams/{examId} ----------
+    match /exams/{examId} {
+      allow get: if isVerified()
+        && isValidId(examId)
+        && (
+          existing().ownerId == request.auth.uid
+          || isAdmin()
+          || (hasUserProfile() && existing().studentNormalizedName == callerNormalizedName())
+        );
+      allow list: if isVerified()
+        && (
+          resource.data.ownerId == request.auth.uid
+          || isAdmin()
+          || (hasUserProfile() && resource.data.studentNormalizedName == callerNormalizedName())
+        );
+      allow create: if isVerified()
+        && isValidId(examId)
+        && isValidExam(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/students/$(incoming().studentId))
+        && (
+          get(/databases/$(database)/documents/students/$(incoming().studentId)).data.ownerId == request.auth.uid
+          || isAdmin()
+        );
+      allow update: if isVerified()
+        && isValidId(examId)
+        && isValidExam(incoming())
+        && isAdmin()
+        && incoming().ownerId == existing().ownerId
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentName', 'studentNormalizedName', 'memorizationAvg', 'tajweedAvg', 'voiceAvg',
+          'totalScore', 'percentage', 'gradeLabel', 'generalNotes', 'updatedAt'
+        ]);
+      allow delete: if isVerified()
+        && isValidId(examId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // ---------- /exams/{examId}/questions/{questionId} ----------
+      match /questions/{questionId} {
+        allow get: if isVerified()
+          && isValidId(examId)
+          && isValidId(questionId)
+          && (
+            existing().ownerId == request.auth.uid
+            || isAdmin()
+            || (hasUserProfile() && existing().studentNormalizedName == callerNormalizedName())
+          );
+        allow list: if isVerified()
+          && (
+            resource.data.ownerId == request.auth.uid
+            || isAdmin()
+            || (hasUserProfile() && resource.data.studentNormalizedName == callerNormalizedName())
+          );
+        allow create: if isVerified()
+          && isValidId(examId)
+          && isValidId(questionId)
+          && isValidExamQuestion(incoming(), examId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            getAfter(/databases/$(database)/documents/exams/$(examId)).data.ownerId == request.auth.uid
+            || isAdmin()
+          );
+        allow update: if isVerified()
+          && isValidId(examId)
+          && isValidId(questionId)
+          && isValidExamQuestion(incoming(), examId)
+          && isAdmin()
+          && incoming().ownerId == existing().ownerId
+          && incoming().examId == existing().examId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'studentNormalizedName', 'memorizationScore', 'tajweedScore', 'voiceScore', 'questionTotal', 'note'
+          ]);
+        allow delete: if isVerified()
+          && isValidId(examId)
+          && isValidId(questionId)
+          && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+    }
+  }
+}

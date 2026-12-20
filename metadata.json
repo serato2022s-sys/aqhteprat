@@ -1,0 +1,6 @@
+{
+  "name": "إتقان — منصة اختبار القرآن الكريم",
+  "description": "منصة إسلامية احترافية لاختبار القرآن الكريم كاملاً وتقييم الطلاب في الحفظ والتجويد والصوت مع حفظ النتائج في قاعدة بيانات سحابية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

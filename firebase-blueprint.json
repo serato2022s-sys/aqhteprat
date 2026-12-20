@@ -1,0 +1,335 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Examiner or administrator account profile keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "normalizedName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "examiner"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "fullName", "normalizedName", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Trusted administrator directory record managed exclusively by platform admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "fullName", "createdAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student registered by an examiner or admin for Quran memorization and recitation exams.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "normalizedName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "groupName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "examsCount": {
+          "type": "number"
+        },
+        "lastScorePercent": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "fullName",
+        "normalizedName",
+        "groupName",
+        "notes",
+        "examsCount",
+        "lastScorePercent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Quran examination summary record linking a student, selected Juz list, and aggregate scores.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "studentNormalizedName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "examinerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "selectedJuz": {
+          "type": "array"
+        },
+        "questionCount": {
+          "type": "number"
+        },
+        "passageLength": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"]
+        },
+        "memorizationAvg": {
+          "type": "number"
+        },
+        "tajweedAvg": {
+          "type": "number"
+        },
+        "voiceAvg": {
+          "type": "number"
+        },
+        "totalScore": {
+          "type": "number"
+        },
+        "maxScore": {
+          "type": "number"
+        },
+        "percentage": {
+          "type": "number"
+        },
+        "gradeLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "generalNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 800
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "studentId",
+        "studentName",
+        "studentNormalizedName",
+        "examinerName",
+        "selectedJuz",
+        "questionCount",
+        "passageLength",
+        "status",
+        "memorizationAvg",
+        "tajweedAvg",
+        "voiceAvg",
+        "totalScore",
+        "maxScore",
+        "percentage",
+        "gradeLabel",
+        "generalNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExamQuestion": {
+      "title": "ExamQuestion",
+      "description": "Individual Quran passage question and its 3-axis score (memorization, tajweed, voice out of 10).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentNormalizedName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "juzNumber": {
+          "type": "number"
+        },
+        "surahNumber": {
+          "type": "number"
+        },
+        "surahName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "startAyah": {
+          "type": "number"
+        },
+        "endAyah": {
+          "type": "number"
+        },
+        "passageText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "memorizationScore": {
+          "type": "number"
+        },
+        "tajweedScore": {
+          "type": "number"
+        },
+        "voiceScore": {
+          "type": "number"
+        },
+        "questionTotal": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "examId",
+        "studentNormalizedName",
+        "orderIndex",
+        "juzNumber",
+        "surahNumber",
+        "surahName",
+        "startAyah",
+        "endAyah",
+        "passageText",
+        "memorizationScore",
+        "tajweedScore",
+        "voiceScore",
+        "questionTotal",
+        "note",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Trusted administrator directory keyed by Auth UID."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private examiner/admin profile documents keyed by Auth UID."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Registered students scoped by ownerId (or visible to platform admins)."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Completed Quran exam summaries scoped by ownerId (or visible to platform admins)."
+    },
+    "/exams/{examId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/ExamQuestion" },
+      "description": "Individual question passages and evaluations gated by parent exam ownership."
+    }
+  }
+}
